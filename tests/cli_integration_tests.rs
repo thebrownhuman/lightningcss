@@ -434,16 +434,57 @@ fn sourcemap() -> Result<(), Box<dyn std::error::Error>> {
   cmd.arg("--sourcemap");
   cmd.assert().success();
 
-  outfile.assert(predicate::str::contains(&format!(
-    "/*# sourceMappingURL={}.map */",
-    outfile.path().to_str().unwrap()
-  )));
+  outfile.assert(predicate::str::contains("/*# sourceMappingURL=out.css.map */"));
   let mapfile = outdir.child("out.css.map");
   mapfile.assert(predicate::str::contains(r#""version":3"#));
   mapfile.assert(predicate::str::contains(r#""sources":["test.css"]"#));
   mapfile.assert(predicate::str::contains(
     r#""mappings":"AACM;;;;AAIA;;;;AAIA;;;;;;;;;;AAKA;;;;AAIA;;;;AAIA""#,
   ));
+
+  Ok(())
+}
+
+#[test]
+fn sourcemap_url_output_file_in_subdirectory() -> Result<(), Box<dyn std::error::Error>> {
+  let dir = assert_fs::TempDir::new()?;
+  dir.child("src/style.css").write_str(".foo { color: red }")?;
+  dir.child("dist").create_dir_all()?;
+  let mut cmd = Command::cargo_bin("lightningcss")?;
+  cmd.current_dir(dir.path());
+  cmd.arg("src/style.css");
+  cmd.arg("-o").arg("dist/style.css");
+  cmd.arg("--sourcemap");
+  cmd.assert().success();
+
+  dir
+    .child("dist/style.css")
+    .assert(predicate::str::contains("/*# sourceMappingURL=style.css.map */"));
+  dir
+    .child("dist/style.css.map")
+    .assert(predicate::str::contains(r#""version":3"#));
+
+  Ok(())
+}
+
+#[test]
+fn sourcemap_url_output_dir() -> Result<(), Box<dyn std::error::Error>> {
+  let dir = assert_fs::TempDir::new()?;
+  dir.child("src/style.css").write_str(".foo { color: red }")?;
+  dir.child("dist").create_dir_all()?;
+  let mut cmd = Command::cargo_bin("lightningcss")?;
+  cmd.current_dir(dir.path());
+  cmd.arg("src/style.css");
+  cmd.arg("-d").arg("dist");
+  cmd.arg("--sourcemap");
+  cmd.assert().success();
+
+  dir
+    .child("dist/style.css")
+    .assert(predicate::str::contains("/*# sourceMappingURL=style.css.map */"));
+  dir
+    .child("dist/style.css.map")
+    .assert(predicate::str::contains(r#""version":3"#));
 
   Ok(())
 }

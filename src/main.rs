@@ -253,9 +253,14 @@ pub fn main() -> Result<(), std::io::Error> {
       let mut code = res.code;
       if cli_args.sourcemap {
         if let Some(map_buf) = map {
-          let map_filename = output_file.to_string_lossy() + ".map";
-          code += &format!("\n/*# sourceMappingURL={} */\n", map_filename);
-          fs::write(map_filename.as_ref(), map_buf)?;
+          let mut map_path = output_file.as_os_str().to_owned();
+          map_path.push(".map");
+          let map_path = Path::new(&map_path);
+          // sourceMappingURL is resolved relative to the CSS file, and the map
+          // is written right next to it, so only its file name is needed.
+          let map_url = map_path.file_name().unwrap_or(map_path.as_os_str());
+          code += &format!("\n/*# sourceMappingURL={} */\n", map_url.to_string_lossy());
+          fs::write(map_path, map_buf)?;
         }
       }
 
